@@ -21,6 +21,7 @@ Together, this is a small activity log that connects what you did with what you 
 This is the as-is picture. Update it when a refactor moves a responsibility out of `app.py`.
 
 ```mermaid
+
 graph TB
     client[HTTP client]
 
@@ -37,14 +38,28 @@ graph TB
     end
 
     client --> Handlers
-    getAct ~~~ postAct
-    postAct ~~~ postLog
-    postLog ~~~ undo
-    undo ~~~ getNotes
-    getNotes ~~~ getCal
-    getCal ~~~ postUser
-    postUser ~~~ stats
-    stats ~~~ targets
+
+    subgraph Models
+        data[models/data.py]
+        enums[models/enums.py]
+        constants[models/const.py]
+    end
+
+    subgraph Factories
+        factory[factories/records.py]
+    end
+
+    subgraph Builders
+        builder[builders/calories_response.py]
+    end
+
+    Handlers --> factory
+    factory --> data
+    Handlers --> data
+    data --> enums
+    targets --> constants
+    getCal --> builder
+    builder --> data
 
     getAct -->|reads| a1[activities.json]
     postAct -->|writes| a2[activities.json]
@@ -56,14 +71,15 @@ graph TB
     getCal -->|reads| logs3[logs.json]
     getCal -->|reads| a4[activities.json]
     postUser -->|writes| user1[user.json]
-    stats -->|reads| requests[REQUESTS]
+    stats -->|reads| singleton[Requests Singleton]
     targets -->|reads| user2[user.json]
     targets -->|reads| logs4[logs.json]
     targets -->|reads| a5[activities.json]
     targets --> bands[LIFESTYLE_ACTIVITY]
     bands --> names[ACTIVITY_FOR_API]
     names -->|calls| macros[Macros API]
-    Handlers -->|each call updates| requests
+    Handlers -->|decorated with| decorator[request_log decorator]
+    decorator -->|updates| singleton
 ```
 
 ## What it does
