@@ -18,9 +18,10 @@ Together, this is a small activity log that connects what you did with what you 
 
 ## Current architecture
 
-This is the as-is picture. Update it when a refactor moves a responsibility out of `app.py`.
+This diagram shows the current architecture after applying the Adapter and Facade design patterns. The GET /targets handler delegates the targets workflow to TargetsFacade, while MacrosAdapter handles communication with the external Macros API.
 
 ```mermaid
+
 graph TB
     client[HTTP client]
 
@@ -37,14 +38,44 @@ graph TB
     end
 
     client --> Handlers
-    getAct ~~~ postAct
-    postAct ~~~ postLog
-    postLog ~~~ undo
-    undo ~~~ getNotes
-    getNotes ~~~ getCal
-    getCal ~~~ postUser
-    postUser ~~~ stats
-    stats ~~~ targets
+
+    subgraph Facade
+        facade[TargetsFacade]
+    end
+
+    subgraph Adapter
+        adapter[MacrosAdapter]
+    end
+
+    subgraph Models
+        data[models/data.py]
+        enums[models/enums.py]
+        constants[models/const.py]
+    end
+
+    subgraph Factories
+        factory[factories/records.py]
+    end
+
+    subgraph Builders
+        builder[builders/calories_response.py]
+    end
+
+    Handlers --> factory
+    factory --> data
+    Handlers --> data
+    data --> enums
+
+    targets --> facade
+    facade --> factory
+    facade --> data
+    facade --> constants
+    facade --> adapter
+    adapter --> factory
+    adapter -->|HTTP request| macros[External Macros API]
+
+    getCal --> builder
+    builder --> data
 
     getAct -->|reads| a1[activities.json]
     postAct -->|writes| a2[activities.json]
@@ -56,14 +87,24 @@ graph TB
     getCal -->|reads| logs3[logs.json]
     getCal -->|reads| a4[activities.json]
     postUser -->|writes| user1[user.json]
+
+    facade -->|reads| user2[user.json]
+    facade -->|reads| logs4[logs.json]
+    facade -->|reads| a5[activities.json]
+    facade --> bands[LIFESTYLE_ACTIVITY]
+
     stats -->|reads| requests[REQUESTS]
+    Handlers -->|updates| requests
+
+    stats -->|reads| singleton[Requests Singleton]
     targets -->|reads| user2[user.json]
     targets -->|reads| logs4[logs.json]
     targets -->|reads| a5[activities.json]
     targets --> bands[LIFESTYLE_ACTIVITY]
     bands --> names[ACTIVITY_FOR_API]
     names -->|calls| macros[Macros API]
-    Handlers -->|each call updates| requests
+    Handlers -->|decorated with| decorator[request_log decorator]
+    decorator -->|updates| singleton
 ```
 
 ## What it does
@@ -72,7 +113,9 @@ Ten activities in `data/activities.json` each have calories burned per 60 minute
 
 `data/user.json` holds one profile: age, gender, weight, height, and a goal of `lose`, `maintain`, or `gain`. Saving again replaces that profile.
 
-`GET /targets` sums the calories burned in the requested period and scales that total to a week (a day is multiplied by 7, a month by 7/30). It compares the weekly total with `LIFESTYLE_ACTIVITY` in `app.py` and picks the highest lifestyle whose minimum the user has reached. That level is sent to the public macros calculator, which returns daily calories, protein, carbohydrates, and fat.
+`GET /targets` delegates the calculation to `TargetsFacade`. The Facade reads the saved user profile, calculates calories burned during the requested period, scales the total to a weekly value, and selects the appropriate lifestyle using `LIFESTYLE_ACTIVITY`. It then uses `MacrosAdapter` to request daily diet targets from the external macros service.
+
+The Adapter translates the application's lifestyle value into the activity value expected by the external API, builds the request, and handles communication with the service. The Facade assembles the final response containing daily calories, protein, carbohydrates, and fat.
 
 | Lifestyle in this app | Value sent to the calculator |
 |---|---|
