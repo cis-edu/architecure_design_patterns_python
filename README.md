@@ -36,7 +36,13 @@ graph TB
         targets[GET targets]
     end
 
-    client --> Handlers
+    wrapper[decorators/request_log.py]
+    requests[singletons/requests.py<br/>Requests]
+
+    client -->|calls route| wrapper
+    wrapper -->|calls| Handlers
+    wrapper -->|get_instance| requests
+    stats -->|reads| requests
     getAct ~~~ postAct
     postAct ~~~ postLog
     postLog ~~~ undo
@@ -47,23 +53,22 @@ graph TB
     stats ~~~ targets
 
     getAct -->|reads| a1[activities.json]
-    postAct -->|writes| a2[activities.json]
+    postAct -->|reads and writes| a2[activities.json]
     postLog -->|reads| a3[activities.json]
     postLog -->|writes| logs1[logs.json]
     postLog -->|writes| notes1[notices.json]
-    undo -->|writes| logs2[logs.json]
+    undo -->|reads and writes| logs2[logs.json]
     getNotes -->|reads| notes2[notices.json]
     getCal -->|reads| logs3[logs.json]
     getCal -->|reads| a4[activities.json]
     postUser -->|writes| user1[user.json]
-    stats -->|reads| requests[REQUESTS]
     targets -->|reads| user2[user.json]
     targets -->|reads| logs4[logs.json]
     targets -->|reads| a5[activities.json]
     targets --> bands[LIFESTYLE_ACTIVITY]
     bands --> names[ACTIVITY_FOR_API]
     names -->|calls| macros[Macros API]
-    Handlers -->|each call updates| requests
+    postLog -->|reads weekly total| logs5[logs.json]
 ```
 
 ## What it does
