@@ -1,6 +1,7 @@
 # architecure_design_patterns_python
 
-A small calorie app for the architecture and design-patterns labs. One Python file stores activities, workout logs, and a user profile in local JSON files, then asks a public macros service for daily diet targets.
+A small calorie app for the architecture and design-patterns labs. The application stores activities, workout logs, and a user profile in local JSON files, then asks a public macros service for daily diet targets. It uses the Decorator and Singleton design patterns to manage request tracking.
+
 
 ## What you can achieve
 
@@ -18,11 +19,14 @@ Together, this is a small activity log that connects what you did with what you 
 
 ## Current architecture
 
-This is the as-is picture. Update it when a refactor moves a responsibility out of `app.py`.
+
+The application uses the Decorator pattern for request tracking and the Singleton pattern to share request statistics.
 
 ```mermaid
 graph TB
     client[HTTP client]
+    decorator["Decorator - decorators/request_log.py"]
+    requests["Requests Singleton - singleton/requests.py"]
 
     subgraph Handlers
         getAct[GET activities]
@@ -36,7 +40,10 @@ graph TB
         targets[GET targets]
     end
 
-    client --> Handlers
+    client --> decorator
+    decorator --> Handlers
+    decorator -->|updates| requests
+
     getAct ~~~ postAct
     postAct ~~~ postLog
     postLog ~~~ undo
@@ -56,15 +63,21 @@ graph TB
     getCal -->|reads| logs3[logs.json]
     getCal -->|reads| a4[activities.json]
     postUser -->|writes| user1[user.json]
-    stats -->|reads| requests[REQUESTS]
+    stats -->|reads| requests
     targets -->|reads| user2[user.json]
     targets -->|reads| logs4[logs.json]
     targets -->|reads| a5[activities.json]
     targets --> bands[LIFESTYLE_ACTIVITY]
     bands --> names[ACTIVITY_FOR_API]
     names -->|calls| macros[Macros API]
-    Handlers -->|each call updates| requests
 ```
+
+### Design patterns
+
+**Decorator:** The request_log decorator records the request count, request path, and execution time. It keeps request tracking separate from the application business logic.
+
+**Singleton:** The Requests class provides one shared instance for storing request statistics. Both the decorator and the GET /stats endpoint access the same instance through get_instance().
+
 
 ## What it does
 
