@@ -23,6 +23,7 @@ This is the as-is picture. Update it when a refactor moves a responsibility out 
 ```mermaid
 graph TB
     client[HTTP client]
+    requestLog[decorators/request_log.py]
 
     subgraph Handlers
         getAct[GET activities]
@@ -36,7 +37,8 @@ graph TB
         targets[GET targets]
     end
 
-    client --> Handlers
+    client --> requestLog
+    requestLog --> Handlers
     getAct ~~~ postAct
     postAct ~~~ postLog
     postLog ~~~ undo
@@ -56,14 +58,14 @@ graph TB
     getCal -->|reads| logs3[logs.json]
     getCal -->|reads| a4[activities.json]
     postUser -->|writes| user1[user.json]
-    stats -->|reads| requests[REQUESTS]
+    stats -->|reads| requests[Requests<br/>singleton/requests.py]
     targets -->|reads| user2[user.json]
     targets -->|reads| logs4[logs.json]
     targets -->|reads| a5[activities.json]
     targets --> bands[LIFESTYLE_ACTIVITY]
     bands --> names[ACTIVITY_FOR_API]
     names -->|calls| macros[Macros API]
-    Handlers -->|each call updates| requests
+    requestLog -->|updates| requests
 ```
 
 ## What it does
@@ -95,7 +97,8 @@ pip install -r requirements.txt
 python app.py
 ```
 
-`requirements.txt` installs Flask, which runs the app, and Ruff, which checks and formats the Python files. The app listens on `http://127.0.0.1:5000`. On macOS, port 5000 is sometimes taken by AirPlay. If startup fails, change the port at the bottom of `app.py`.
+`requirements.txt` installs Flask, which runs the app, and Ruff, which checks and formats the Python files. The app listens on `http://127.0.0.1
+:5000`. On macOS, port 5000 is sometimes taken by AirPlay. If startup fails, change the port at the bottom of `app.py`.
 
 In Cursor or VS Code, saving a Python file formats it and applies Ruff fixes. That behavior comes from `.vscode/settings.json`. Install the Ruff extension (`charliermarsh.ruff`) if the editor does not format on save. The rules are in `pyproject.toml`: line length 88, and the `E`, `F`, and `I` checks. `test_e2e.py` is allowed to import `app` after it changes directory.
 

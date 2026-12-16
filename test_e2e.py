@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parent
 os.chdir(ROOT)
 
 from app import app
+from singleton.requests import Requests
 
 COVERED_ROUTES = {
     ("/activities", "GET"),
@@ -72,6 +73,7 @@ class DietFlowTest(unittest.TestCase):
         for rule in app.url_map.iter_rules():
             if rule.rule.startswith("/static"):
                 continue
+            self.assertTrue(hasattr(app.view_functions[rule.endpoint], "__wrapped__"))
             for method in rule.methods:
                 if method in {"GET", "POST", "PUT", "PATCH", "DELETE"}:
                     found.add((rule.rule, method))
@@ -429,6 +431,26 @@ class DietFlowTest(unittest.TestCase):
         self.assertEqual(after["count"], before.get_json()["count"] + 2)
         self.assertEqual(after["last_path"], "/stats")
         self.assertGreaterEqual(after["last_seconds"], 0)
+
+    def test_requests_singleton_reuses_instance_without_resetting_state(self):
+        requests = Requests.get_instance()
+        original = (requests.count, requests.last_path, requests.last_seconds)
+        try:
+            requests.count = 42
+            requests.last_path = "/singleton-check"
+            requests.last_seconds = 1.5
+
+            same_requests = Requests.get_instance()
+            self.assertIs(same_requests, requests)
+            self.assertEqual(same_requests.count, 42)
+            self.assertEqual(same_requests.last_path, "/singleton-check")
+            self.assertEqual(same_requests.last_seconds, 1.5)
+        finally:
+            (
+                requests.count,
+                requests.last_path,
+                requests.last_seconds,
+            ) = original
 
     def save_male(self):
         saved = self.client.post(
