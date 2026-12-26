@@ -18,52 +18,63 @@ Together, this is a small activity log that connects what you did with what you 
 
 ## Current architecture
 
-This is the as-is picture. Update it when a refactor moves a responsibility out of `app.py`.
+This diagram shows how request logging and request statistics are handled using the Decorator and Singleton patterns
+
+## Current architecture
+
+Every route goes through `request_log`, which updates one `Requests` object. `GET /stats` reads that same object.
 
 ```mermaid
-graph TB
-    client[HTTP client]
+flowchart TB
+    client[HTTP client] --> wrapper["decorators/request_log.py"]
+    wrapper --> counter["singleton/requests.py"]
 
-    subgraph Handlers
-        getAct[GET activities]
-        postAct[POST activities]
-        postLog[POST log]
-        undo[POST undo]
-        getNotes[GET notices]
-        getCal[GET calories]
-        postUser[POST user]
-        stats[GET stats]
-        targets[GET targets]
-    end
+    wrapper --> get_activities[GET /activities]
+    wrapper --> post_activities[POST /activities]
+    wrapper --> post_log[POST /log]
+    wrapper --> undo[POST /log/undo]
+    wrapper --> get_notices[GET /notices]
+    wrapper --> get_calories[GET /calories]
+    wrapper --> post_user[POST /user]
+    wrapper --> stats[GET /stats]
+    wrapper --> targets[GET /targets]
 
-    client --> Handlers
-    getAct ~~~ postAct
-    postAct ~~~ postLog
-    postLog ~~~ undo
-    undo ~~~ getNotes
-    getNotes ~~~ getCal
-    getCal ~~~ postUser
-    postUser ~~~ stats
-    stats ~~~ targets
+    stats --> counter
 
-    getAct -->|reads| a1[activities.json]
-    postAct -->|writes| a2[activities.json]
-    postLog -->|reads| a3[activities.json]
-    postLog -->|writes| logs1[logs.json]
-    postLog -->|writes| notes1[notices.json]
-    undo -->|writes| logs2[logs.json]
-    getNotes -->|reads| notes2[notices.json]
-    getCal -->|reads| logs3[logs.json]
-    getCal -->|reads| a4[activities.json]
-    postUser -->|writes| user1[user.json]
-    stats -->|reads| requests[REQUESTS]
-    targets -->|reads| user2[user.json]
-    targets -->|reads| logs4[logs.json]
-    targets -->|reads| a5[activities.json]
-    targets --> bands[LIFESTYLE_ACTIVITY]
-    bands --> names[ACTIVITY_FOR_API]
-    names -->|calls| macros[Macros API]
-    Handlers -->|each call updates| requests
+    post_log --> business_rules["BusinessRulesService"]
+    undo --> business_rules
+    get_calories --> business_rules
+    targets --> business_rules
+
+    business_rules --> strategies["Period strategies"]
+    strategies --> day["DayPeriodStrategy"]
+    strategies --> week["WeekPeriodStrategy"]
+    strategies --> month["MonthPeriodStrategy"]
+
+    business_rules --> log_command["LogSessionCommand"]
+    business_rules --> undo_command["UndoLogCommand"]
+    business_rules --> LIFESTYLE_ACTIVITY
+
+    get_activities --> facade["DataTargetFacade"]
+    post_activities --> facade
+    post_log --> facade
+    undo --> facade
+    get_notices --> facade
+    get_calories --> facade
+    post_user --> facade
+    targets --> facade
+
+    facade --> database["DatabaseAdapter"]
+    facade --> macros_adapter["MacrosAdapter"]
+    macros_adapter --> macros[macros API]
+
+    database --> activities[(activities.json)]
+    database --> logs[(logs.json)]
+    database --> notices[(notices.json)]
+    database --> user[(user.json)]
+
+    get_calories --> builder["CaloriesResponseBuilder"]
+    factories["factories/records.py"] --> models["models/data.py"]
 ```
 
 ## What it does
