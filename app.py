@@ -10,6 +10,8 @@ from flask import Flask, jsonify, request
 from decorators.request_log import request_log
 from singleton.requests import Requests
 
+from builders.calories_response import CaloriesResponseBuilder
+
 from models.enums import ActivityLevel, Gender, Period
 from models.const import (
     CAL_PER_HOUR,
@@ -34,7 +36,6 @@ from factories.records import (
     create_weekly_goal_reached,
     create_log_response,
     create_activity_response,
-    create_calories_log,
     create_user_profile_response,
     create_targets_response,
     create_request_stats_response,
@@ -374,21 +375,18 @@ def calories():
         )
 
         total += burned
+        matched.append((item, burned))
 
-        matched.append(
-            create_calories_log(item, burned)
-        )
+    # The handler acts as the Director.
+    # A new Builder is created for every request.
 
-    # The Builder pattern will replace this response
-    # construction in Commit 3.
-    return jsonify({
-        "period": period.value,
-        "from": start.strftime("%Y-%m-%dT%H:%M:%S"),
-        "to": now.strftime("%Y-%m-%dT%H:%M:%S"),
-        "total_calories": total,
-        "count": len(matched),
-        "logs": [asdict(row) for row in matched],
-    })
+    builder = CaloriesResponseBuilder()
+
+    builder.set_window(period, start, now)
+    builder.add_totals(total, len(matched))
+    builder.add_logs(matched)
+
+    return jsonify(builder.get_result().to_dict())
 
 
 @app.route("/user", methods=["POST"])
