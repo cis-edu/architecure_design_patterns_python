@@ -126,6 +126,7 @@ class UserProfileResponse:
 class TargetsResponse:
     period: Period
     calories_burned: int
+    weekly_calories: int
     activity_level: ActivityLevel
     activity: str
     daily_targets: Any
